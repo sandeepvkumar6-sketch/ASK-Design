@@ -8,6 +8,7 @@ import streamlit as st
 import plotly.graph_objects as go
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
+from matplotlib.backends.backend_pdf import PdfPages
 import ezdxf
 
 COPYRIGHT_NOTICE = "© 2026 Sandeep.V.Kumar. All Rights Reserved."
@@ -16,88 +17,126 @@ COPYRIGHT_NOTICE = "© 2026 Sandeep.V.Kumar. All Rights Reserved."
 # PAGE CONFIG & INITIAL SESSION STATE
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ASK-Design | Custom Parametric House CAD",
+    page_title="ASK-Design | Full Architectural BIM & CAD Suite",
     page_icon="🏛️",
     layout="wide"
 )
 
 def load_default_state():
     st.session_state.rooms_df = pd.DataFrame([
-        {"Room Name": "Living / Dining", "X (mm)": 0, "Y (mm)": 0, "Width X (mm)": 6500, "Length Y (mm)": 5000},
-        {"Room Name": "Kitchen", "X (mm)": 0, "Y (mm)": 5000, "Width X (mm)": 4000, "Length Y (mm)": 3000},
-        {"Room Name": "Bathroom / Laundry", "X (mm)": 4000, "Y (mm)": 5000, "Width X (mm)": 2500, "Length Y (mm)": 3000},
-        {"Room Name": "Master Bedroom", "X (mm)": 6500, "Y (mm)": 4000, "Width X (mm)": 5500, "Length Y (mm)": 4000},
-        {"Room Name": "Bedroom 2", "X (mm)": 6500, "Y (mm)": 0, "Width X (mm)": 5500, "Length Y (mm)": 4000},
+        # Ground Floor (Level 0)
+        {"Floor": 0, "Room Name": "Living / Dining", "X (mm)": 0, "Y (mm)": 0, "Width X (mm)": 6500, "Length Y (mm)": 5000},
+        {"Floor": 0, "Room Name": "Kitchen", "X (mm)": 0, "Y (mm)": 5000, "Width X (mm)": 4000, "Length Y (mm)": 3000},
+        {"Floor": 0, "Room Name": "Guest Bath / Laundry", "X (mm)": 4000, "Y (mm)": 5000, "Width X (mm)": 2500, "Length Y (mm)": 3000},
+        {"Floor": 0, "Room Name": "Staircase & Foyer", "X (mm)": 6500, "Y (mm)": 5000, "Width X (mm)": 2500, "Length Y (mm)": 3000},
+        {"Floor": 0, "Room Name": "Guest Bedroom", "X (mm)": 6500, "Y (mm)": 0, "Width X (mm)": 5500, "Length Y (mm)": 5000},
+        # First Floor (Level 1)
+        {"Floor": 1, "Room Name": "Master Suite", "X (mm)": 0, "Y (mm)": 0, "Width X (mm)": 6500, "Length Y (mm)": 5000},
+        {"Floor": 1, "Room Name": "Master Ensuite & WIR", "X (mm)": 0, "Y (mm)": 5000, "Width X (mm)": 4000, "Length Y (mm)": 3000},
+        {"Floor": 1, "Room Name": "Upper Lounge", "X (mm)": 4000, "Y (mm)": 5000, "Width X (mm)": 5000, "Length Y (mm)": 3000},
+        {"Floor": 1, "Room Name": "Bedroom 3", "X (mm)": 6500, "Y (mm)": 0, "Width X (mm)": 5500, "Length Y (mm)": 5000},
+        # Second Floor (Level 2 - optional)
+        {"Floor": 2, "Room Name": "Penthouse Studio", "X (mm)": 0, "Y (mm)": 0, "Width X (mm)": 8000, "Length Y (mm)": 6000},
+        {"Floor": 2, "Room Name": "Sky Bathroom", "X (mm)": 8000, "Y (mm)": 0, "Width X (mm)": 4000, "Length Y (mm)": 6000},
     ])
     st.session_state.openings_df = pd.DataFrame([
-        {"Type": "Entry Door", "Wall": "South", "Offset X/Y (mm)": 2500, "Width (mm)": 1000, "Height (mm)": 2100},
-        {"Type": "Sliding Door", "Wall": "South", "Offset X/Y (mm)": 4500, "Width (mm)": 2400, "Height (mm)": 2100},
-        {"Type": "Window", "Wall": "North", "Offset X/Y (mm)": 2000, "Width (mm)": 1500, "Height (mm)": 1200},
-        {"Type": "Window", "Wall": "North", "Offset X/Y (mm)": 5200, "Width (mm)": 900, "Height (mm)": 900},
-        {"Type": "Window", "Wall": "North", "Offset X/Y (mm)": 9000, "Width (mm)": 1800, "Height (mm)": 1200},
-        {"Type": "Window", "Wall": "East", "Offset X/Y (mm)": 2000, "Width (mm)": 1800, "Height (mm)": 1200},
-        {"Type": "Window", "Wall": "East", "Offset X/Y (mm)": 6000, "Width (mm)": 1800, "Height (mm)": 1200},
+        {"Floor": 0, "Type": "Entry Door", "Wall": "South", "Offset X/Y (mm)": 2200, "Width (mm)": 1200, "Height (mm)": 2400},
+        {"Floor": 0, "Type": "Sliding Door", "Wall": "South", "Offset X/Y (mm)": 4200, "Width (mm)": 3000, "Height (mm)": 2400},
+        {"Floor": 0, "Type": "Window", "Wall": "North", "Offset X/Y (mm)": 1500, "Width (mm)": 1800, "Height (mm)": 1200},
+        {"Floor": 0, "Type": "Window", "Wall": "North", "Offset X/Y (mm)": 4800, "Width (mm)": 900, "Height (mm)": 900},
+        {"Floor": 0, "Type": "Window", "Wall": "East", "Offset X/Y (mm)": 1800, "Width (mm)": 2000, "Height (mm)": 1400},
+        {"Floor": 1, "Type": "Sliding Door", "Wall": "South", "Offset X/Y (mm)": 2000, "Width (mm)": 3000, "Height (mm)": 2400},
+        {"Floor": 1, "Type": "Window", "Wall": "South", "Offset X/Y (mm)": 8000, "Width (mm)": 2400, "Height (mm)": 1500},
+        {"Floor": 1, "Type": "Window", "Wall": "North", "Offset X/Y (mm)": 1500, "Width (mm)": 1200, "Height (mm)": 1000},
+        {"Floor": 1, "Type": "Window", "Wall": "East", "Offset X/Y (mm)": 1800, "Width (mm)": 2000, "Height (mm)": 1400},
+        {"Floor": 2, "Type": "Sliding Door", "Wall": "South", "Offset X/Y (mm)": 3000, "Width (mm)": 3600, "Height (mm)": 2400},
     ])
 
 if "rooms_df" not in st.session_state:
     load_default_state()
 
-st.title("🏛️ ASK-Design: Freeform Parametric House CAD")
-st.caption(f"Add/remove rooms, customize walls, attach verandahs or carports, and export construction PDFs, AutoCAD (.DXF), and FJD Costed BOQs. | **{COPYRIGHT_NOTICE}**")
+st.title("🏛️ ASK-Design: Multi-Story Architectural CAD & BIM Suite")
+st.caption(f"Multi-story buildings, L/U-shaped wings, modern parapet & tropical roofs, 2D fixture symbols, 3D glass glazing, multi-sheet PDFs & .DXF CAD. | **{COPYRIGHT_NOTICE}**")
 
 # ---------------------------------------------------------
-# SIDEBAR: GLOBAL BUILDING ENVELOPE, WINGS & SAVE/LOAD
+# SIDEBAR: ARCHITECTURAL STYLE, STORIES, WINGS & SAVE/LOAD
 # ---------------------------------------------------------
 with st.sidebar:
-    st.header("1. Project & Drawing Info")
-    project_name = st.text_input("Project Title", "CUSTOM RESIDENCE - LOT 14")
-    client_name = st.text_input("Client / Location", "Nadi, Fiji")
-    drawing_no = st.text_input("Sheet Number", "A-101")
+    st.header("1. Project Metadata")
+    project_name = st.text_input("Project Title", "TROPICAL MODERN VILLA - LOT 14")
+    client_name = st.text_input("Client / Site", "Denarau / Nadi, Fiji")
+    drawing_prefix = st.text_input("Sheet Series Prefix", "A-10")
 
-    st.header("2. Main House Footprint (mm)")
-    L = float(st.number_input("Total Building Length X (mm)", min_value=4000, max_value=30000, value=12000, step=500))
-    W = float(st.number_input("Total Building Width Y (mm)", min_value=4000, max_value=24000, value=8000, step=500))
-    H = float(st.number_input("Wall Stud Height (mm)", min_value=2400, max_value=4200, value=2700, step=100))
+    st.header("2. Stories & Architectural Style")
+    num_stories = st.radio("Number of Stories", [1, 2, 3], index=1, horizontal=True)
+    arch_style = st.selectbox("Architectural Style", [
+        "Modern Flat Parapet (Cantilevered)",
+        "Tropical Pavilion (Hip Roof)",
+        "Contemporary Gable",
+        "Skillion (Mono-Pitch)"
+    ])
+    exterior_finish = st.selectbox("Exterior Wall Finish", [
+        "Rendered White Concrete (#f4f6f7)",
+        "Warm Cedar Timber (#c89d7c)",
+        "Charcoal Architectural Cladding (#4a5568)",
+        "Coastal Sand Stucco (#e8dec8)"
+    ])
+    wall_hex = exterior_finish.split("(")[1].replace(")", "")
+
+    st.header("3. Main Building Footprint (mm)")
+    L = float(st.number_input("Main Wing Length X (mm)", min_value=5000, max_value=30000, value=12000, step=500))
+    W = float(st.number_input("Main Wing Width Y (mm)", min_value=5000, max_value=24000, value=8000, step=500))
+    H = float(st.number_input("Floor-to-Ceiling Height (mm)", min_value=2400, max_value=4200, value=2900, step=100))
+    foundation_elev = float(st.slider("Foundation / Stump Elevation (mm)", 150, 1500, 300, step=150))
     ew = float(st.selectbox("Exterior Wall Thickness (mm)", [150, 200, 250], index=1))
     iw = float(st.selectbox("Interior Wall Thickness (mm)", [100, 120, 150], index=0))
 
-    st.header("3. Roof & Cyclone Specs")
-    roof_type = st.selectbox("Roof Style", ["Gable Roof", "Hip Roof", "Skillion (Mono-Pitch)"])
-    roof_pitch_deg = st.slider("Roof Pitch (Degrees)", 5, 35, 20, step=1)
-    eave_overhang_mm = st.slider("Eave Overhang (mm)", 300, 1200, 600, step=100)
-    stud_spacing_mm = st.selectbox("Wall Stud Spacing (mm)", [400, 600], index=0)
+    st.header("4. L-Shape / U-Shape Wings & Decks")
+    footprint_shape = st.selectbox("Building Footprint Shape", ["Rectangular", "L-Shape (East Wing)", "U-Shape (East & West Wings)"])
 
-    st.header("4. Add-On Architectural Wings")
-    has_verandah = st.checkbox("Add Front Verandah / Deck (South)", value=True)
-    verandah_depth = float(st.slider("Verandah Depth (mm)", 1500, 4500, 2500, step=250)) if has_verandah else 0.0
+    wing_e_w, wing_e_l = 0.0, 0.0
+    wing_w_w, wing_w_l = 0.0, 0.0
+    if "L-Shape" in footprint_shape or "U-Shape" in footprint_shape:
+        wing_e_w = float(st.slider("East Wing Width X (mm)", 3000, 8000, 4500, step=500))
+        wing_e_l = float(st.slider("East Wing Projection South Y (mm)", 3000, 10000, 5000, step=500))
+    if "U-Shape" in footprint_shape:
+        wing_w_w = float(st.slider("West Wing Width X (mm)", 3000, 8000, 4500, step=500))
+        wing_w_l = float(st.slider("West Wing Projection South Y (mm)", 3000, 10000, 5000, step=500))
 
-    has_carport = st.checkbox("Add Attached Carport / Garage (West)", value=False)
-    carport_width = float(st.slider("Carport Width (mm)", 3000, 7000, 3600, step=200)) if has_carport else 0.0
+    has_verandah = st.checkbox("Ground Verandah / Pool Deck (South)", value=True)
+    verandah_depth = float(st.slider("Ground Deck Depth (mm)", 1500, 4500, 2500, step=250)) if has_verandah else 0.0
 
-    st.header("5. Save / Load Design File")
+    has_balcony = st.checkbox("Upper Floor Cantilevered Balcony", value=(num_stories > 1)) if num_stories > 1 else False
+    balcony_depth = float(st.slider("Upper Balcony Depth (mm)", 1200, 3000, 1800, step=200)) if has_balcony else 0.0
+
+    st.header("5. Roof & Structural Specs")
+    roof_pitch_deg = st.slider("Roof Pitch (Degrees)", 2, 35, 5 if "Flat" in arch_style else 22, step=1)
+    eave_overhang_mm = st.slider("Eave / Parapet Overhang (mm)", 200, 1200, 600, step=100)
+    stud_spacing_mm = st.selectbox("Wall Stud / Column Spacing (mm)", [400, 600], index=0)
+
+    st.header("6. Save / Load Design (.JSON)")
     design_payload = {
         "project_name": project_name, "client_name": client_name,
+        "num_stories": num_stories, "arch_style": arch_style,
         "L": L, "W": W, "H": H, "ew": ew, "iw": iw,
-        "roof_type": roof_type, "roof_pitch_deg": roof_pitch_deg,
-        "has_verandah": has_verandah, "verandah_depth": verandah_depth,
-        "has_carport": has_carport, "carport_width": carport_width,
+        "footprint_shape": footprint_shape,
         "rooms": st.session_state.rooms_df.to_dict(orient="records"),
         "openings": st.session_state.openings_df.to_dict(orient="records")
     }
     st.download_button(
-        "💾 Save Design (.JSON)",
+        "💾 Save Full Design (.JSON)",
         data=json.dumps(design_payload, indent=2),
-        file_name=f"{drawing_no}_Design.json",
+        file_name=f"{drawing_prefix}1_Full_Design.json",
         mime="application/json"
     )
-    uploaded_json = st.file_uploader("📂 Load Saved Design (.JSON)", type=["json"])
+    uploaded_json = st.file_uploader("📂 Load Design (.JSON)", type=["json"])
     if uploaded_json is not None:
         loaded = json.load(uploaded_json)
         st.session_state.rooms_df = pd.DataFrame(loaded["rooms"])
         st.session_state.openings_df = pd.DataFrame(loaded["openings"])
-        st.success("Loaded rooms & openings from file!")
+        st.success("Loaded multi-story design!")
 
-    if st.button("🔄 Reset to Default Layout"):
+    if st.button("🔄 Reset Default Villa"):
         load_default_state()
         st.rerun()
 
@@ -105,97 +144,146 @@ with st.sidebar:
     st.caption(COPYRIGHT_NOTICE)
 
 # ---------------------------------------------------------
-# WORKSPACE TABS: DESIGN STUDIO, 3D VIEW, BOQ & EXPORTS
+# 2D ARCHITECTURAL FIXTURE SYMBOL GENERATOR
 # ---------------------------------------------------------
-tab_studio, tab_3d, tab_boq, tab_export = st.tabs([
-    "✏️ 1. Interactive Floor Plan Designer",
-    "🧊 2. Live 3D Architectural View",
-    "💰 3. BOQ & FJD Cost Estimator",
-    "📥 4. Export Blueprints (PDF & .DXF)"
-])
+def draw_architectural_fixtures(ax, room_name, rx, ry, rw, rl):
+    name_l = str(room_name).lower()
+    cx, cy = rx + rw / 2.0, ry + rl / 2.0
 
-with tab_studio:
-    st.subheader("Custom Room Layout & Openings Editor")
-    st.info("💡 **How to customize:** Click any cell to change room sizes or positions. Click **+** at the bottom of a table to add new rooms/windows, or select a row and press **Delete** to remove it.")
+    # Bedroom: Draw Double/Queen Bed + Nightstands
+    if "bed" in name_l or "master" in name_l or "studio" in name_l:
+        bw, bl = min(1800, rw * 0.55), min(2100, rl * 0.55)
+        bx, by = cx - bw / 2.0, ry + rl - bl - 250
+        ax.add_patch(patches.Rectangle((bx, by), bw, bl, facecolor="#ebf5fb", edgecolor="#5d6d7e", linewidth=0.7, zorder=2))
+        # Pillows
+        ax.add_patch(patches.Rectangle((bx + 150, by + bl - 450), bw/2 - 200, 320, facecolor="white", edgecolor="#5d6d7e", linewidth=0.6, zorder=3))
+        ax.add_patch(patches.Rectangle((bx + bw/2 + 50, by + bl - 450), bw/2 - 200, 320, facecolor="white", edgecolor="#5d6d7e", linewidth=0.6, zorder=3))
 
-    col_r, col_o = st.columns([1.15, 1.0])
-    with col_r:
-        st.markdown("**A. Rooms & Partitions (Coordinates in mm from Bottom-Left `0,0`)**")
-        edited_rooms = st.data_editor(
-            st.session_state.rooms_df,
-            num_rows="dynamic",
-            use_container_width=True,
-            key="rooms_editor"
-        )
-        st.session_state.rooms_df = edited_rooms
+    # Bathroom / Ensuite: Draw Toilet, Vanity & Shower Box
+    elif "bath" in name_l or "ensuite" in name_l or "wc" in name_l:
+        # Shower stall
+        sw = min(1000, rw * 0.45)
+        ax.add_patch(patches.Rectangle((rx + 150, ry + rl - sw - 150), sw, sw, facecolor="#eaf2f8", edgecolor="#5d6d7e", linewidth=0.7, zorder=2))
+        ax.plot([rx + 150, rx + 150 + sw], [ry + rl - sw - 150, ry + rl - 150], color="#85929e", linewidth=0.5, zorder=2)
+        # Toilet
+        ax.add_patch(patches.Rectangle((rx + rw - 650, ry + rl - 500), 450, 220, facecolor="white", edgecolor="#5d6d7e", linewidth=0.6, zorder=2))
+        ax.add_patch(patches.Ellipse((rx + rw - 425, ry + rl - 700), 380, 480, facecolor="white", edgecolor="#5d6d7e", linewidth=0.6, zorder=2))
+        # Vanity
+        ax.add_patch(patches.Rectangle((rx + 150, ry + 150), min(1100, rw * 0.5), 500, facecolor="white", edgecolor="#5d6d7e", linewidth=0.6, zorder=2))
 
-    with col_o:
-        st.markdown("**B. Doors & Exterior Windows**")
-        edited_openings = st.data_editor(
-            st.session_state.openings_df,
-            num_rows="dynamic",
-            use_container_width=True,
-            column_config={
-                "Type": st.column_config.SelectboxColumn("Type", options=["Entry Door", "Sliding Door", "Window"]),
-                "Wall": st.column_config.SelectboxColumn("Wall", options=["South", "North", "East", "West"]),
-            },
-            key="openings_editor"
-        )
-        st.session_state.openings_df = edited_openings
+    # Kitchen: Draw L-Counter, Sink & Stove Burners
+    elif "kitchen" in name_l:
+        cd = 650
+        ax.add_patch(patches.Rectangle((rx + 150, ry + rl - cd - 150), rw - 300, cd, facecolor="#fef9e7", edgecolor="#5d6d7e", linewidth=0.7, zorder=2))
+        # Sink
+        ax.add_patch(patches.Rectangle((rx + 500, ry + rl - cd - 50), 750, 450, facecolor="white", edgecolor="#5d6d7e", linewidth=0.6, zorder=3))
+        # Stove
+        ax.add_patch(patches.Rectangle((rx + rw - 1300, ry + rl - cd - 50), 650, 480, facecolor="#e5e7e9", edgecolor="#5d6d7e", linewidth=0.6, zorder=3))
 
-# Clean numeric dataframes safely
-rooms = st.session_state.rooms_df.dropna(subset=["Width X (mm)", "Length Y (mm)"]).copy()
-openings = st.session_state.openings_df.dropna(subset=["Width (mm)"]).copy()
-
-# ---------------------------------------------------------
-# CORE GEOMETRY & QUANTITY CALCULATIONS
-# ---------------------------------------------------------
-ridge_rise = (W / 2.0) * math.tan(math.radians(roof_pitch_deg)) if roof_type != "Skillion (Mono-Pitch)" else W * math.tan(math.radians(roof_pitch_deg))
-total_building_h = H + ridge_rise
-rafter_len = ((W / 2.0) + eave_overhang_mm) / math.cos(math.radians(roof_pitch_deg)) if roof_type != "Skillion (Mono-Pitch)" else (W + 2*eave_overhang_mm) / math.cos(math.radians(roof_pitch_deg))
-
-gross_house_m2 = (L * W) / 1e6
-verandah_m2 = (L * verandah_depth) / 1e6 if has_verandah else 0.0
-carport_m2 = (carport_width * W) / 1e6 if has_carport else 0.0
-total_covered_m2 = gross_house_m2 + verandah_m2 + carport_m2
-
-# Calculate interior wall length from room boundaries
-int_wall_mm = 0.0
-for _, r in rooms.iterrows():
-    rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
-    if rx > 0:
-        int_wall_mm += rl
-    if ry > 0:
-        int_wall_mm += rw
-
-ext_perimeter_m = 2 * (L + W) / 1000.0
-int_wall_len_m = int_wall_mm / 1000.0
-total_wall_len_m = ext_perimeter_m + int_wall_len_m
-
-stud_count = math.ceil((total_wall_len_m * 1000.0) / stud_spacing_mm) + (len(rooms) * 6)
-top_bottom_plates_m = round(total_wall_len_m * 3, 1)
-concrete_slab_m3 = round((gross_house_m2 + verandah_m2 + carport_m2) * 0.12, 2)
-roof_area_m2 = round(((L + 2*eave_overhang_mm + carport_width)/1000.0) * ((W + verandah_depth + 2*eave_overhang_mm)/1000.0) / math.cos(math.radians(roof_pitch_deg)), 2)
-ext_cladding_m2 = round((ext_perimeter_m * (H / 1000.0)) + (W/1000.0 * (ridge_rise/1000.0)), 2)
-
-door_count = len(openings[openings["Type"].isin(["Entry Door", "Sliding Door"])])
-win_count = len(openings[openings["Type"] == "Window"])
-
-# KPI Ribbon
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Enclosed House Area", f"{gross_house_m2:.1f} m²")
-k2.metric("Total Covered Area", f"{total_covered_m2:.1f} m²")
-k3.metric("Total Rooms", f"{len(rooms)}")
-k4.metric("Wall Studs Est.", f"{stud_count} pcs")
-k5.metric("Roof Area", f"{roof_area_m2:.1f} m²")
+    # Staircase: Draw Parallel Stair Treads + Up Arrow
+    elif "stair" in name_l:
+        st_w = min(1100, rw * 0.48)
+        st_l = min(2600, rl * 0.85)
+        sx, sy = rx + 200, ry + 200
+        ax.add_patch(patches.Rectangle((sx, sy), st_w, st_l, facecolor="#f8f9f9", edgecolor="black", linewidth=0.8, zorder=2))
+        num_treads = 11
+        for t in range(1, num_treads):
+            ty = sy + t * (st_l / num_treads)
+            ax.plot([sx, sx + st_w], [ty, ty], color="black", linewidth=0.6, zorder=3)
+        ax.annotate("", xy=(sx + st_w/2, sy + st_l - 150), xytext=(sx + st_w/2, sy + 150),
+                    arrowprops=dict(arrowstyle="->", lw=1.0, color="black"), zorder=4)
 
 # ---------------------------------------------------------
-# FUNCTION 1: 3D INTERACTIVE MODEL (PLOTLY)
+# 2D FLOOR PLAN RENDERER (PER FLOOR)
 # ---------------------------------------------------------
-def build_3d_model():
+def draw_floor_plan_on_axes(ax_plan, floor_idx, rooms_all, openings_all):
+    ax_plan.set_aspect("equal")
+    ax_plan.axis("off")
+
+    floor_rooms = rooms_all[rooms_all["Floor"] == floor_idx]
+    floor_openings = openings_all[openings_all["Floor"] == floor_idx]
+
+    # Ground Verandah or Upper Cantilevered Balcony
+    if floor_idx == 0 and has_verandah:
+        ax_plan.add_patch(patches.Rectangle((0, -verandah_depth), L, verandah_depth, facecolor="#f8f9f9", edgecolor="black", linestyle="--", linewidth=1.0))
+        ax_plan.text(L / 2.0, -verandah_depth / 2.0, f"GROUND DECK / VERANDAH ({(L * verandah_depth)/1e6:.1f} m²)", ha="center", va="center", fontsize=7, family="monospace")
+    elif floor_idx > 0 and has_balcony:
+        ax_plan.add_patch(patches.Rectangle((0, -balcony_depth), L, balcony_depth, facecolor="#ebf5fb", edgecolor="black", linestyle="--", linewidth=1.0))
+        ax_plan.text(L / 2.0, -balcony_depth / 2.0, f"CANTILEVERED BALCONY ({(L * balcony_depth)/1e6:.1f} m²)", ha="center", va="center", fontsize=7, family="monospace")
+
+    # L-Shape / U-Shape Wings
+    if wing_e_w > 0 and wing_e_l > 0:
+        ax_plan.add_patch(patches.Rectangle((L - wing_e_w, -wing_e_l), wing_e_w, wing_e_l, facecolor="#d5dbdb", edgecolor="black", linewidth=1.4))
+        ax_plan.add_patch(patches.Rectangle((L - wing_e_w + ew, -wing_e_l + ew), wing_e_w - 2*ew, wing_e_l - ew, facecolor="white", edgecolor="black", linewidth=1.0))
+        ax_plan.text(L - wing_e_w/2.0, -wing_e_l/2.0, f"EAST WING\n{(wing_e_w * wing_e_l)/1e6:.1f} m²", ha="center", va="center", fontsize=7.5, fontweight="bold", family="monospace")
+
+    if wing_w_w > 0 and wing_w_l > 0:
+        ax_plan.add_patch(patches.Rectangle((0, -wing_w_l), wing_w_w, wing_w_l, facecolor="#d5dbdb", edgecolor="black", linewidth=1.4))
+        ax_plan.add_patch(patches.Rectangle((ew, -wing_w_l + ew), wing_w_w - 2*ew, wing_w_l - ew, facecolor="white", edgecolor="black", linewidth=1.0))
+        ax_plan.text(wing_w_w/2.0, -wing_w_l/2.0, f"WEST WING\n{(wing_w_w * wing_w_l)/1e6:.1f} m²", ha="center", va="center", fontsize=7.5, fontweight="bold", family="monospace")
+
+    # Main Exterior Walls
+    ax_plan.add_patch(patches.Rectangle((0, 0), L, W, facecolor="#d5dbdb", edgecolor="black", linewidth=1.5))
+    ax_plan.add_patch(patches.Rectangle((ew, ew), L - 2*ew, W - 2*ew, facecolor="white", edgecolor="black", linewidth=1.2))
+
+    # Rooms, Partitions & Fixture Symbols
+    for _, r in floor_rooms.iterrows():
+        rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
+        if rx > 0:
+            ax_plan.add_patch(patches.Rectangle((rx - iw/2, max(ew, ry)), iw, min(W - ew, ry + rl) - max(ew, ry), facecolor="#d5dbdb", edgecolor="black", linewidth=1.0))
+        if ry > 0:
+            ax_plan.add_patch(patches.Rectangle((max(ew, rx), ry - iw/2), min(L - ew, rx + rw) - max(ew, rx), iw, facecolor="#d5dbdb", edgecolor="black", linewidth=1.0))
+
+        draw_architectural_fixtures(ax_plan, r["Room Name"], rx, ry, rw, rl)
+        area_m2 = (rw * rl) / 1e6
+        ax_plan.text(rx + rw/2.0, ry + rl*0.35, f"{str(r['Room Name']).upper()}\n{area_m2:.1f} m²", ha="center", va="center", fontsize=7, fontweight="bold", family="monospace",
+                     bbox=dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.75, edgecolor="none"), zorder=5)
+
+    # Doors & Windows
+    for _, op in floor_openings.iterrows():
+        otype, wall = str(op["Type"]), str(op["Wall"])
+        off, ow = float(op["Offset X/Y (mm)"]), float(op["Width (mm)"])
+        if wall == "South":
+            ax_plan.add_patch(patches.Rectangle((off, -10), ow, ew + 20, facecolor="white", edgecolor="black" if otype=="Window" else "none", linewidth=0.9, zorder=4))
+            if "Door" in otype:
+                ax_plan.plot([off, off], [ew, ew + min(ow, 1000)], color="black", linewidth=1.1, zorder=5)
+                ax_plan.add_patch(patches.Arc((off, ew), min(ow, 1000)*2, min(ow, 1000)*2, theta1=0, theta2=90, linestyle="--", linewidth=0.7, zorder=5))
+            else:
+                ax_plan.plot([off, off + ow], [ew/2, ew/2], color="black", linewidth=0.8, zorder=5)
+        elif wall == "North":
+            ax_plan.add_patch(patches.Rectangle((off, W - ew - 10), ow, ew + 20, facecolor="white", edgecolor="black", linewidth=0.9, zorder=4))
+            ax_plan.plot([off, off + ow], [W - ew/2, W - ew/2], color="black", linewidth=0.8, zorder=5)
+        elif wall == "East":
+            ax_plan.add_patch(patches.Rectangle((L - ew - 10, off), ew + 20, ow, facecolor="white", edgecolor="black", linewidth=0.9, zorder=4))
+            ax_plan.plot([L - ew/2, L - ew/2], [off, off + ow], color="black", linewidth=0.8, zorder=5)
+        elif wall == "West":
+            ax_plan.add_patch(patches.Rectangle((-10, off), ew + 20, ow, facecolor="white", edgecolor="black", linewidth=0.9, zorder=4))
+            ax_plan.plot([ew/2, ew/2], [off, off + ow], color="black", linewidth=0.8, zorder=5)
+
+    # Exterior Dimension Chains
+    max_south_ext = max(verandah_depth if floor_idx == 0 else balcony_depth, wing_e_l, wing_w_l)
+    dim_y = -max_south_ext - 850
+    ax_plan.plot([0, L], [dim_y, dim_y], color="black", linewidth=0.8)
+    ax_plan.plot([0, 0], [dim_y - 200, dim_y + 200], color="black", linewidth=0.8)
+    ax_plan.plot([L, L], [dim_y - 200, dim_y + 200], color="black", linewidth=0.8)
+    ax_plan.text(L / 2.0, dim_y + 150, f"MAIN LENGTH: {int(L)} mm", ha="center", fontsize=8, fontweight="bold", family="monospace")
+
+    dim_x = -850
+    ax_plan.plot([dim_x, dim_x], [0, W], color="black", linewidth=0.8)
+    ax_plan.plot([dim_x - 200, dim_x + 200], [0, 0], color="black", linewidth=0.8)
+    ax_plan.plot([dim_x - 200, dim_x + 200], [W, W], color="black", linewidth=0.8)
+    ax_plan.text(dim_x - 180, W / 2.0, f"WIDTH: {int(W)} mm", ha="right", va="center", rotation=90, fontsize=8, fontweight="bold", family="monospace")
+
+    ax_plan.set_xlim(-1800, L + 1000)
+    ax_plan.set_ylim(-max_south_ext - 1800, W + 1000)
+
+# ---------------------------------------------------------
+# MULTI-STORY 3D ARCHITECTURAL MODEL (WITH GLASS GLAZING)
+# ---------------------------------------------------------
+def build_multi_story_3d(rooms_all, openings_all):
     fig = go.Figure()
 
-    def add_box(x0, y0, z0, x1, y1, z1, color, name, opacity=0.9):
+    def add_box(x0, y0, z0, x1, y1, z1, color, name, opacity=0.92):
         x = [x0, x1, x1, x0, x0, x1, x1, x0]
         y = [y0, y0, y1, y1, y0, y0, y1, y1]
         z = [z0, z0, z0, z0, z1, z1, z1, z1]
@@ -204,55 +292,96 @@ def build_3d_model():
         k = [0, 7, 2, 3, 6, 7, 1, 1, 5, 5, 7, 6]
         fig.add_trace(go.Mesh3d(x=x, y=y, z=z, i=i, j=j, k=k, color=color, opacity=opacity, name=name, showscale=False))
 
-    # Main Concrete Slab
-    add_box(-100, -100 - verandah_depth, -150, L + 100, W + 100, 0, "#7f8c8d", "Concrete Slab", 1.0)
+    slab_thick = 220.0
+    # Ground Foundation Plinth / Stumps
+    add_box(-150, -150 - verandah_depth, 0, L + 150, W + 150, foundation_elev, "#7f8c8d", "Foundation Slab", 1.0)
 
-    # Attached Carport Slab & Posts (West side)
-    if has_carport:
-        add_box(-carport_width, 0, -150, -100, W, 0, "#95a5a6", "Carport Slab", 1.0)
-        for py in [200, W - 200]:
-            add_box(-carport_width + 150, py - 75, 0, -carport_width + 300, py + 75, H, "#34495e", "Carport Post", 1.0)
-        add_box(-carport_width, -200, H, 0, W + 200, H + 200, "#2980b9", "Carport Roof", 0.45)
+    # Loop through each story (0 = Ground, 1 = First, 2 = Second)
+    for fl in range(num_stories):
+        z_base = foundation_elev + fl * (H + slab_thick)
+        z_top = z_base + H
 
-    # Verandah Posts & Roof (South side)
-    if has_verandah:
-        num_posts = max(3, int(L // 3000) + 1)
-        for px in np.linspace(150, L - 150, num_posts):
-            add_box(px - 60, -verandah_depth + 100, 0, px + 60, -verandah_depth + 220, H, "#34495e", "Verandah Post", 1.0)
-        add_box(-eave_overhang_mm, -verandah_depth - 200, H, L + eave_overhang_mm, 0, H + 180, "#2980b9", "Verandah Roof", 0.45)
+        # Inter-floor concrete/timber deck slab for upper stories
+        if fl > 0:
+            south_cantilever = -balcony_depth if has_balcony else -100
+            add_box(-100, south_cantilever, z_base - slab_thick, L + 100, W + 100, z_base, "#95a5a6", f"Level {fl} Floor Slab", 1.0)
+            if has_balcony:
+                # Glass balcony balustrade
+                add_box(0, -balcony_depth, z_base, L, -balcony_depth + 40, z_base + 1050, "#5dade2", "Glass Balustrade", 0.45)
 
-    # Exterior Walls
-    add_box(0, 0, 0, L, ew, H, "#ecf0f1", "South Wall", 0.85)
-    add_box(0, W - ew, 0, L, W, H, "#ecf0f1", "North Wall", 0.85)
-    add_box(0, ew, 0, ew, W - ew, H, "#ecf0f1", "West Wall", 0.85)
-    add_box(L - ew, ew, 0, L, W - ew, H, "#ecf0f1", "East Wall", 0.85)
+        # Ground Verandah Columns
+        if fl == 0 and has_verandah:
+            for px in np.linspace(150, L - 150, max(3, int(L // 3000) + 1)):
+                add_box(px - 75, -verandah_depth + 100, z_base, px + 75, -verandah_depth + 250, z_top, "#34495e", "Verandah Column", 1.0)
+            if num_stories == 1:
+                add_box(-eave_overhang_mm, -verandah_depth - 200, z_top, L + eave_overhang_mm, 0, z_top + 200, "#2c3e50", "Verandah Canopy", 0.6)
 
-    # Dynamic Interior Room Partitions
-    for _, r in rooms.iterrows():
-        rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
-        if rx > 0:
-            add_box(rx - iw/2, max(ew, ry), 0, rx + iw/2, min(W - ew, ry + rl), H, "#bdc3c7", f"{r['Room Name']} Wall", 0.9)
-        if ry > 0:
-            add_box(max(ew, rx), ry - iw/2, 0, min(L - ew, rx + rw), ry + iw/2, H, "#bdc3c7", f"{r['Room Name']} Wall", 0.9)
+        # L-Shape / U-Shape Wings
+        if wing_e_w > 0 and wing_e_l > 0:
+            add_box(L - wing_e_w, -wing_e_l, z_base, L, 0, z_top, wall_hex, f"East Wing L{fl}", 0.88)
+        if wing_w_w > 0 and wing_w_l > 0:
+            add_box(0, -wing_w_l, z_base, wing_w_w, 0, z_top, wall_hex, f"West Wing L{fl}", 0.88)
 
-    # Main Roof Geometry
+        # Exterior Shell Walls
+        add_box(0, 0, z_base, L, ew, z_top, wall_hex, f"South Wall L{fl}", 0.82)
+        add_box(0, W - ew, z_base, L, W, z_top, wall_hex, f"North Wall L{fl}", 0.82)
+        add_box(0, ew, z_base, ew, W - ew, z_top, wall_hex, f"West Wall L{fl}", 0.82)
+        add_box(L - ew, ew, z_base, L, W - ew, z_top, wall_hex, f"East Wall L{fl}", 0.82)
+
+        # Interior Room Partitions
+        fl_rooms = rooms_all[rooms_all["Floor"] == fl]
+        for _, r in fl_rooms.iterrows():
+            rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
+            if rx > 0:
+                add_box(rx - iw/2, max(ew, ry), z_base, rx + iw/2, min(W - ew, ry + rl), z_top, "#d5dbdb", "Interior Partition", 0.85)
+            if ry > 0:
+                add_box(max(ew, rx), ry - iw/2, z_base, min(L - ew, rx + rw), ry + iw/2, z_top, "#d5dbdb", "Interior Partition", 0.85)
+
+        # 3D Architectural Glass Windows & Doors
+        fl_ops = openings_all[openings_all["Floor"] == fl]
+        for _, op in fl_ops.iterrows():
+            otype, wall = str(op["Type"]), str(op["Wall"])
+            off, ow, oh = float(op["Offset X/Y (mm)"]), float(op["Width (mm)"]), float(op["Height (mm)"])
+            z0_op = z_base if "Door" in otype else z_base + 900.0
+            z1_op = min(z_top - 100, z0_op + oh)
+            glass_col = "#1f618d" if "Door" in otype else "#5dade2"
+
+            if wall == "South":
+                add_box(off, -25, z0_op, off + ow, ew + 25, z1_op, glass_col, otype, 0.65)
+            elif wall == "North":
+                add_box(off, W - ew - 25, z0_op, off + ow, W + 25, z1_op, glass_col, otype, 0.65)
+            elif wall == "East":
+                add_box(L - ew - 25, off, z0_op, L + 25, off + ow, z1_op, glass_col, otype, 0.65)
+            elif wall == "West":
+                add_box(-25, off, z0_op, ew + 25, off + ow, z1_op, glass_col, otype, 0.65)
+
+    # Roof Cap at Top of Highest Story
+    z_roof = foundation_elev + num_stories * (H + slab_thick) - slab_thick
     ov = eave_overhang_mm
-    if roof_type == "Skillion (Mono-Pitch)":
+    ridge_h = (W / 2.0) * math.tan(math.radians(roof_pitch_deg))
+
+    if "Flat Parapet" in arch_style:
+        # Sleek cantilevered concrete roof slab + parapet wall
+        add_box(-ov, -ov - balcony_depth, z_roof, L + ov, W + ov, z_roof + 250, "#ecf0f1", "Cantilevered Roof Slab", 0.95)
+        add_box(-ov, -ov - balcony_depth, z_roof + 250, L + ov, W + ov, z_roof + 650, "#34495e", "Parapet Fascia", 0.9)
+    elif "Skillion" in arch_style:
+        skillion_rise = W * math.tan(math.radians(roof_pitch_deg))
         rx = [-ov, L+ov, L+ov, -ov, -ov, L+ov, L+ov, -ov]
         ry = [-ov, -ov, W+ov, W+ov, -ov, -ov, W+ov, W+ov]
-        rz = [H, H, H, H, H + 150, H + 150, total_building_h, total_building_h]
+        rz = [z_roof, z_roof, z_roof, z_roof, z_roof + 150, z_roof + 150, z_roof + skillion_rise, z_roof + skillion_rise]
         i = [7, 0, 0, 0, 4, 4, 6, 6, 4, 0, 3, 2]
         j = [3, 4, 1, 2, 5, 6, 5, 2, 0, 1, 6, 3]
         k = [0, 7, 2, 3, 6, 7, 1, 1, 5, 5, 7, 6]
-        fig.add_trace(go.Mesh3d(x=rx, y=ry, z=rz, i=i, j=j, k=k, color="#2980b9", opacity=0.35, name="Skillion Roof"))
+        fig.add_trace(go.Mesh3d(x=rx, y=ry, z=rz, i=i, j=j, k=k, color="#2c3e50", opacity=0.55, name="Skillion Roof"))
     else:
-        rx = [-ov, L+ov, L+ov, -ov, -ov, L+ov]
+        # Gable or Hip Roof
+        rx = [-ov, L+ov, L+ov, -ov, -ov if "Gable" in arch_style else L*0.2, L+ov if "Gable" in arch_style else L*0.8]
         ry = [-ov, -ov, W+ov, W+ov, W/2.0, W/2.0]
-        rz = [H, H, H, H, total_building_h, total_building_h]
+        rz = [z_roof, z_roof, z_roof, z_roof, z_roof + ridge_h, z_roof + ridge_h]
         ri = [0, 0, 3, 3, 0, 1]
         rj = [1, 5, 2, 4, 4, 2]
         rk = [5, 4, 4, 5, 3, 5]
-        fig.add_trace(go.Mesh3d(x=rx, y=ry, z=rz, i=ri, j=rj, k=rk, color="#2980b9", opacity=0.35, name=roof_type))
+        fig.add_trace(go.Mesh3d(x=rx, y=ry, z=rz, i=ri, j=rj, k=rk, color="#2c3e50", opacity=0.55, name=arch_style))
 
     fig.update_layout(
         scene=dict(
@@ -261,235 +390,240 @@ def build_3d_model():
             zaxis=dict(title="Height Z (mm)", backgroundcolor="#f8f9fa"),
             aspectmode="data"
         ),
-        margin=dict(l=0, r=0, t=10, b=0),
-        height=550
+        margin=dict(l=0, r=0, t=0, b=0),
+        height=520
     )
     return fig
 
-with tab_3d:
-    st.plotly_chart(build_3d_model(), use_container_width=True)
+# ---------------------------------------------------------
+# SPLIT-SCREEN WORKSPACE: EDITORS ON LEFT + LIVE PREVIEW ON RIGHT
+# ---------------------------------------------------------
+left_editor, right_preview = st.columns([1.05, 1.15])
+
+with left_editor:
+    st.subheader("1. Floor-by-Floor Room & Opening Editor")
+    st.caption("Floor `0` = Ground Floor, `1` = First Floor, `2` = Second Floor. Click `+` to add rooms or doors/windows.")
+
+    edited_rooms = st.data_editor(
+        st.session_state.rooms_df,
+        num_rows="dynamic",
+        use_container_width=True,
+        column_config={
+            "Floor": st.column_config.NumberColumn("Floor (0-2)", min_value=0, max_value=2, step=1, default=0),
+        },
+        key="rooms_editor"
+    )
+    st.session_state.rooms_df = edited_rooms
+
+    edited_openings = st.data_editor(
+        st.session_state.openings_df,
+        num_rows="dynamic",
+        use_container_width=True,
+        column_config={
+            "Floor": st.column_config.NumberColumn("Floor (0-2)", min_value=0, max_value=2, step=1, default=0),
+            "Type": st.column_config.SelectboxColumn("Type", options=["Entry Door", "Sliding Door", "Window"]),
+            "Wall": st.column_config.SelectboxColumn("Wall", options=["South", "North", "East", "West"]),
+        },
+        key="openings_editor"
+    )
+    st.session_state.openings_df = edited_openings
+
+# Clean numeric dataframes safely
+rooms_clean = st.session_state.rooms_df.dropna(subset=["Floor", "Width X (mm)", "Length Y (mm)"]).copy()
+rooms_clean = rooms_clean[rooms_clean["Floor"] < num_stories]
+openings_clean = st.session_state.openings_df.dropna(subset=["Floor", "Width (mm)"]).copy()
+openings_clean = openings_clean[openings_clean["Floor"] < num_stories]
+
+with right_preview:
+    st.subheader("2. Live Architectural Preview")
+    c_mode, c_fl = st.columns([1.4, 1.0])
+    with c_mode:
+        view_mode = st.radio("View Mode:", ["🧊 Live 3D Building", "📐 Live 2D Floor Plan"], horizontal=True)
+    with c_fl:
+        floor_names = {0: "Ground Floor (Level 0)", 1: "First Floor (Level 1)", 2: "Second Floor (Level 2)"}
+        selected_floor = st.selectbox("Inspect 2D Floor:", list(range(num_stories)), format_func=lambda x: floor_names[x])
+
+    if view_mode == "🧊 Live 3D Building":
+        st.plotly_chart(build_multi_story_3d(rooms_clean, openings_clean), use_container_width=True)
+    else:
+        fig_live, ax_live = plt.subplots(figsize=(8, 6), dpi=150)
+        draw_floor_plan_on_axes(ax_live, selected_floor, rooms_clean, openings_clean)
+        st.pyplot(fig_live, use_container_width=True)
+        plt.close(fig_live)
 
 # ---------------------------------------------------------
-# TAB 3: BOQ & FJD COST ESTIMATOR
+# QUANTITY & STRUCTURAL CALCULATIONS (MULTI-STORY)
 # ---------------------------------------------------------
+st.divider()
+wing_area_m2 = ((wing_e_w * wing_e_l) + (wing_w_w * wing_w_l)) / 1e6
+single_floor_m2 = (L * W) / 1e6 + wing_area_m2
+total_enclosed_m2 = single_floor_m2 * num_stories
+decks_m2 = ((L * verandah_depth) / 1e6 if has_verandah else 0.0) + ((L * balcony_depth) / 1e6 if has_balcony else 0.0)
+total_building_m2 = total_enclosed_m2 + decks_m2
+
+ridge_rise = (W / 2.0) * math.tan(math.radians(roof_pitch_deg))
+total_height_mm = foundation_elev + num_stories * (H + 220) + (650 if "Flat Parapet" in arch_style else ridge_rise)
+
+int_wall_mm = sum(
+    (float(r["Length Y (mm)"]) if float(r["X (mm)"]) > 0 else 0.0) +
+    (float(r["Width X (mm)"]) if float(r["Y (mm)"]) > 0 else 0.0)
+    for _, r in rooms_clean.iterrows()
+)
+ext_wall_m = (2 * (L + W) + 2 * (wing_e_l + wing_w_l)) / 1000.0 * num_stories
+total_wall_m = ext_wall_m + (int_wall_mm / 1000.0)
+
+stud_count = math.ceil((total_wall_m * 1000.0) / stud_spacing_mm) + (len(rooms_clean) * 6)
+concrete_m3 = round((single_floor_m2 * 0.15) + ((num_stories - 1) * single_floor_m2 * 0.18), 2)
+roof_area_m2 = round(((L + 2*eave_overhang_mm)/1000.0) * ((W + 2*eave_overhang_mm)/1000.0) / math.cos(math.radians(roof_pitch_deg)) + wing_area_m2, 2)
+door_count = len(openings_clean[openings_clean["Type"].isin(["Entry Door", "Sliding Door"])])
+win_count = len(openings_clean[openings_clean["Type"] == "Window"])
+
+k1, k2, k3, k4, k5 = st.columns(5)
+k1.metric("Stories", f"{num_stories} Floor(s)")
+k2.metric("Total Enclosed Area", f"{total_enclosed_m2:.1f} m²")
+k3.metric("Total incl. Decks", f"{total_building_m2:.1f} m²")
+k4.metric("Overall Ridge Height", f"{int(total_height_mm)} mm")
+k5.metric("Wall Studs / Columns", f"{stud_count} pcs")
+
+tab_boq, tab_export = st.tabs(["💰 Multi-Story BOQ & FJD Cost Estimator", "📥 Export Multi-Page PDF & AutoCAD (.DXF)"])
+
 with tab_boq:
-    st.subheader("Automated Bill of Quantities & FJD Cost Estimator")
-    st.write("Edit the **Unit Rate (FJD)** column below to match your local supplier quotes in Fiji.")
-
     default_boq = pd.DataFrame([
-        {"Category": "Substructure", "Item": "Reinforced Concrete Slab (120mm, 25MPa)", "Unit": "m³", "Quantity": concrete_slab_m3, "Unit Rate (FJD)": 420.0},
-        {"Category": "Framing", "Item": f"Treated Timber / Steel Studs ({stud_spacing_mm}mm O.C.)", "Unit": "pcs", "Quantity": float(stud_count), "Unit Rate (FJD)": 28.0},
-        {"Category": "Framing", "Item": "Top & Bottom Wall Plates (Linear)", "Unit": "m", "Quantity": top_bottom_plates_m, "Unit Rate (FJD)": 12.5},
-        {"Category": "Envelope", "Item": "Exterior Cladding & Weatherboard", "Unit": "m²", "Quantity": ext_cladding_m2, "Unit Rate (FJD)": 65.0},
-        {"Category": "Roofing", "Item": f"Cyclone-Rated Roofing Iron & Sarking ({roof_type})", "Unit": "m²", "Quantity": roof_area_m2, "Unit Rate (FJD)": 58.0},
-        {"Category": "Openings", "Item": "Exterior & Sliding Doors (Installed)", "Unit": "set", "Quantity": float(door_count), "Unit Rate (FJD)": 950.0},
-        {"Category": "Openings", "Item": "Interior Hollow-Core Doors", "Unit": "set", "Quantity": float(max(1, len(rooms) - 1)), "Unit Rate (FJD)": 380.0},
-        {"Category": "Openings", "Item": "Aluminum Sliding Windows (Glazed)", "Unit": "set", "Quantity": float(win_count), "Unit Rate (FJD)": 620.0},
+        {"Category": "Concrete & Slabs", "Item": f"Foundation & Suspended Floor Slabs ({num_stories} Levels)", "Unit": "m³", "Quantity": concrete_m3, "Unit Rate (FJD)": 450.0},
+        {"Category": "Framing", "Item": f"Structural Studs & Columns ({stud_spacing_mm}mm O.C.)", "Unit": "pcs", "Quantity": float(stud_count), "Unit Rate (FJD)": 32.0},
+        {"Category": "Envelope", "Item": f"Exterior Cladding / Finish ({exterior_finish.split(' (')[0]})", "Unit": "m²", "Quantity": round(ext_wall_m * (H/1000.0), 1), "Unit Rate (FJD)": 75.0},
+        {"Category": "Roofing", "Item": f"Cyclone-Rated Roof System ({arch_style})", "Unit": "m²", "Quantity": roof_area_m2, "Unit Rate (FJD)": 68.0},
+        {"Category": "Glazing & Doors", "Item": "Architectural Glass Sliding & Entry Doors", "Unit": "set", "Quantity": float(door_count), "Unit Rate (FJD)": 1250.0},
+        {"Category": "Glazing & Doors", "Item": "Aluminum Architectural Windows", "Unit": "set", "Quantity": float(win_count), "Unit Rate (FJD)": 680.0},
+        {"Category": "Interior", "Item": "Interior Doors, Hardware & Finishes", "Unit": "room", "Quantity": float(len(rooms_clean)), "Unit Rate (FJD)": 1400.0},
     ])
-
     edited_boq = st.data_editor(default_boq, use_container_width=True, hide_index=True)
     edited_boq["Total Cost (FJD)"] = edited_boq["Quantity"] * edited_boq["Unit Rate (FJD)"]
     grand_total_fjd = edited_boq["Total Cost (FJD)"].sum()
-
-    st.metric("Estimated Material & Shell Cost (FJD)", f"${grand_total_fjd:,.2f} FJD")
-    st.download_button(
-        "⬇️ Download Costed BOQ (.CSV)",
-        data=edited_boq.to_csv(index=False).encode("utf-8"),
-        file_name=f"{drawing_no}_Costed_BOQ.csv",
-        mime="text/csv"
-    )
+    st.metric("Estimated Construction Shell Cost (FJD)", f"${grand_total_fjd:,.2f} FJD")
 
 # ---------------------------------------------------------
-# FUNCTION 2: GENERATE SCALED VECTOR BLUEPRINT PDF (MATPLOTLIB)
+# MULTI-PAGE A3 VECTOR PDF GENERATOR (1 SHEET PER FLOOR)
 # ---------------------------------------------------------
-def build_blueprint_pdf():
-    fig = plt.figure(figsize=(16.54, 11.69), dpi=300)
-    fig.patch.set_facecolor("white")
-
-    border_ax = fig.add_axes([0.02, 0.02, 0.96, 0.96])
-    border_ax.set_xlim(0, 100)
-    border_ax.set_ylim(0, 100)
-    border_ax.axis("off")
-    border_ax.add_patch(patches.Rectangle((0, 0), 100, 100, fill=False, edgecolor="black", linewidth=2.0))
-    border_ax.add_patch(patches.Rectangle((0.6, 0.8), 98.8, 98.4, fill=False, edgecolor="black", linewidth=0.8))
-
-    # Title Block with Copyright
-    border_ax.add_patch(patches.Rectangle((70, 0.8), 29.4, 19.5, fill=False, edgecolor="black", linewidth=1.2))
-    border_ax.plot([70, 99.4], [15.5, 15.5], color="black", linewidth=0.8)
-    border_ax.plot([70, 99.4], [10.8, 10.8], color="black", linewidth=0.8)
-    border_ax.plot([70, 99.4], [5.5, 5.5], color="black", linewidth=0.8)
-    border_ax.plot([88, 88], [5.5, 10.8], color="black", linewidth=0.8)
-
-    border_ax.text(71, 17.0, f"PROJECT: {project_name}", fontsize=9, fontweight="bold", family="monospace")
-    border_ax.text(71, 12.4, f"SITE/CLIENT: {client_name}", fontsize=8, family="monospace")
-    border_ax.text(71, 7.4, f"DATE: {datetime.date.today().isoformat()}", fontsize=7.5, family="monospace")
-    border_ax.text(89, 7.4, f"DWG: {drawing_no}", fontsize=10, fontweight="bold", family="monospace")
-    border_ax.text(71, 2.3, COPYRIGHT_NOTICE, fontsize=7.5, fontweight="bold", family="monospace")
-
-    # SUBPLOT 1: DYNAMIC FLOOR PLAN
-    ax_plan = fig.add_axes([0.06, 0.24, 0.56, 0.69])
-    ax_plan.set_aspect("equal")
-    ax_plan.axis("off")
-    ax_plan.set_title("1. ARCHITECTURAL FLOOR PLAN (ALL DIMENSIONS IN MM)", fontsize=11, fontweight="bold", family="monospace", pad=12)
-
-    # Optional Verandah & Carport Outlines
-    if has_verandah:
-        ax_plan.add_patch(patches.Rectangle((0, -verandah_depth), L, verandah_depth, facecolor="#f8f9f9", edgecolor="black", linestyle="--", linewidth=1.0))
-        ax_plan.text(L / 2.0, -verandah_depth / 2.0, f"VERANDAH / DECK\n({verandah_m2:.1f} m²)", ha="center", va="center", fontsize=7.5, family="monospace")
-
-    if has_carport:
-        ax_plan.add_patch(patches.Rectangle((-carport_width, 0), carport_width, W, facecolor="#f8f9f9", edgecolor="black", linestyle="--", linewidth=1.0))
-        ax_plan.text(-carport_width / 2.0, W / 2.0, f"CARPORT\n({carport_m2:.1f} m²)", ha="center", va="center", fontsize=7.5, family="monospace")
-
-    # Exterior Walls
-    ax_plan.add_patch(patches.Rectangle((0, 0), L, W, facecolor="#d5dbdb", edgecolor="black", linewidth=1.5))
-    ax_plan.add_patch(patches.Rectangle((ew, ew), L - 2*ew, W - 2*ew, facecolor="white", edgecolor="black", linewidth=1.2))
-
-    # Draw Custom Rooms & Partitions
-    for _, r in rooms.iterrows():
-        rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
-        if rx > 0:
-            ax_plan.add_patch(patches.Rectangle((rx - iw/2, max(ew, ry)), iw, min(W - ew, ry + rl) - max(ew, ry), facecolor="#d5dbdb", edgecolor="black", linewidth=1.0))
-        if ry > 0:
-            ax_plan.add_patch(patches.Rectangle((max(ew, rx), ry - iw/2), min(L - ew, rx + rw) - max(ew, rx), iw, facecolor="#d5dbdb", edgecolor="black", linewidth=1.0))
-        area_m2 = (rw * rl) / 1e6
-        ax_plan.text(rx + rw/2.0, ry + rl/2.0, f"{r['Room Name'].upper()}\n{area_m2:.1f} m²", ha="center", va="center", fontsize=7.5, fontweight="bold", family="monospace")
-
-    # Draw Custom Doors & Windows
-    for _, op in openings.iterrows():
-        otype, wall = op["Type"], op["Wall"]
-        off, ow = float(op["Offset X/Y (mm)"]), float(op["Width (mm)"])
-        if wall == "South":
-            ax_plan.add_patch(patches.Rectangle((off, -10), ow, ew + 20, facecolor="white", edgecolor="black" if otype=="Window" else "none", linewidth=0.9, zorder=3))
-            if "Door" in otype:
-                ax_plan.plot([off, off], [ew, ew + min(ow, 1000)], color="black", linewidth=1.1, zorder=4)
-                ax_plan.add_patch(patches.Arc((off, ew), min(ow, 1000)*2, min(ow, 1000)*2, theta1=0, theta2=90, linestyle="--", linewidth=0.7, zorder=4))
-            else:
-                ax_plan.plot([off, off + ow], [ew/2, ew/2], color="black", linewidth=0.8, zorder=4)
-        elif wall == "North":
-            ax_plan.add_patch(patches.Rectangle((off, W - ew - 10), ow, ew + 20, facecolor="white", edgecolor="black", linewidth=0.9, zorder=3))
-            ax_plan.plot([off, off + ow], [W - ew/2, W - ew/2], color="black", linewidth=0.8, zorder=4)
-        elif wall == "East":
-            ax_plan.add_patch(patches.Rectangle((L - ew - 10, off), ew + 20, ow, facecolor="white", edgecolor="black", linewidth=0.9, zorder=3))
-            ax_plan.plot([L - ew/2, L - ew/2], [off, off + ow], color="black", linewidth=0.8, zorder=4)
-        elif wall == "West":
-            ax_plan.add_patch(patches.Rectangle((-10, off), ew + 20, ow, facecolor="white", edgecolor="black", linewidth=0.9, zorder=3))
-            ax_plan.plot([ew/2, ew/2], [off, off + ow], color="black", linewidth=0.8, zorder=4)
-
-    # Overall Dimensions
-    dim_y = -verandah_depth - 850
-    ax_plan.plot([0, L], [dim_y, dim_y], color="black", linewidth=0.8)
-    ax_plan.plot([0, 0], [dim_y - 200, dim_y + 200], color="black", linewidth=0.8)
-    ax_plan.plot([L, L], [dim_y - 200, dim_y + 200], color="black", linewidth=0.8)
-    ax_plan.text(L / 2.0, dim_y + 150, f"OVERALL LENGTH: {int(L)} mm", ha="center", fontsize=8, fontweight="bold", family="monospace")
-
-    dim_x = -carport_width - 850
-    ax_plan.plot([dim_x, dim_x], [0, W], color="black", linewidth=0.8)
-    ax_plan.plot([dim_x - 200, dim_x + 200], [0, 0], color="black", linewidth=0.8)
-    ax_plan.plot([dim_x - 200, dim_x + 200], [W, W], color="black", linewidth=0.8)
-    ax_plan.text(dim_x - 180, W / 2.0, f"WIDTH: {int(W)} mm", ha="right", va="center", rotation=90, fontsize=8, fontweight="bold", family="monospace")
-
-    ax_plan.set_xlim(-carport_width - 1800, L + 1000)
-    ax_plan.set_ylim(-verandah_depth - 1800, W + 1000)
-
-    # SUBPLOT 2: FRONT ELEVATION
-    ax_elev = fig.add_axes([0.65, 0.56, 0.31, 0.35])
-    ax_elev.set_aspect("equal")
-    ax_elev.axis("off")
-    ax_elev.set_title("2. SOUTH ELEVATION (FRONT)", fontsize=10, fontweight="bold", family="monospace", pad=10)
-
-    ax_elev.plot([-carport_width - 1000, L + 1000], [0, 0], color="black", linewidth=1.8)
-    ax_elev.add_patch(patches.Rectangle((0, 0), L, H, facecolor="#f4f6f7", edgecolor="black", linewidth=1.2))
-    ax_elev.add_patch(patches.Rectangle((-eave_overhang_mm, H), L + 2*eave_overhang_mm, 180, facecolor="#d5dbdb", edgecolor="black", linewidth=1.0))
-    ax_elev.add_patch(patches.Rectangle((-eave_overhang_mm, H + 180), L + 2*eave_overhang_mm, ridge_rise, facecolor="#eaecee", edgecolor="black", linewidth=1.2))
-    ax_elev.text(L / 2.0, -550, f"RIDGE: {int(total_building_h)} mm | {roof_type.upper()} ({roof_pitch_deg}°)", ha="center", fontsize=7.5, family="monospace")
-    ax_elev.set_xlim(-carport_width - 1200, L + 1200)
-    ax_elev.set_ylim(-1000, total_building_h + 800)
-
-    # SUBPLOT 3: TECHNICAL NOTES
-    ax_notes = fig.add_axes([0.65, 0.23, 0.31, 0.30])
-    ax_notes.axis("off")
-    notes_text = (
-        "3. ARCHITECTURAL & STRUCTURAL NOTES\n"
-        "-----------------------------------------\n"
-        f"• ENCLOSED AREA    : {gross_house_m2:.2f} m²\n"
-        f"• TOTAL COVERED    : {total_covered_m2:.2f} m²\n"
-        f"• ROOM COUNT       : {len(rooms)} Rooms\n"
-        f"• WALL FRAMING     : {ew}mm Ext / {iw}mm Int\n"
-        f"• STUD SPACING     : {stud_spacing_mm}mm O.C.\n"
-        f"• ROOF SYSTEM      : {roof_type} @ {roof_pitch_deg}°\n"
-        f"• EST. SHELL COST  : ${grand_total_fjd:,.2f} FJD\n"
-        "-----------------------------------------\n"
-        "VERIFY ALL DIMENSIONS ON SITE PRIOR TO\n"
-        "CONSTRUCTION. DO NOT SCALE FROM PRINT."
-    )
-    ax_notes.text(0.0, 0.98, notes_text, va="top", ha="left", fontsize=8, family="monospace", linespacing=1.45)
-
+def build_multipage_pdf():
     pdf_buffer = io.BytesIO()
-    fig.savefig(pdf_buffer, format="pdf")
-    plt.close(fig)
+    with PdfPages(pdf_buffer) as pdf:
+        for fl in range(num_stories):
+            fig = plt.figure(figsize=(16.54, 11.69), dpi=300)
+            fig.patch.set_facecolor("white")
+
+            border_ax = fig.add_axes([0.02, 0.02, 0.96, 0.96])
+            border_ax.set_xlim(0, 100)
+            border_ax.set_ylim(0, 100)
+            border_ax.axis("off")
+            border_ax.add_patch(patches.Rectangle((0, 0), 100, 100, fill=False, edgecolor="black", linewidth=2.0))
+            border_ax.add_patch(patches.Rectangle((0.6, 0.8), 98.8, 98.4, fill=False, edgecolor="black", linewidth=0.8))
+
+            # Title Block
+            sheet_code = f"{drawing_prefix}{fl + 1}"
+            border_ax.add_patch(patches.Rectangle((70, 0.8), 29.4, 19.5, fill=False, edgecolor="black", linewidth=1.2))
+            border_ax.plot([70, 99.4], [15.5, 15.5], color="black", linewidth=0.8)
+            border_ax.plot([70, 99.4], [10.8, 10.8], color="black", linewidth=0.8)
+            border_ax.plot([70, 99.4], [5.5, 5.5], color="black", linewidth=0.8)
+            border_ax.plot([88, 88], [5.5, 10.8], color="black", linewidth=0.8)
+
+            border_ax.text(71, 17.0, f"PROJECT: {project_name}", fontsize=9, fontweight="bold", family="monospace")
+            border_ax.text(71, 12.4, f"LEVEL: {floor_names[fl].upper()}", fontsize=8, fontweight="bold", family="monospace")
+            border_ax.text(71, 7.4, f"DATE: {datetime.date.today().isoformat()}", fontsize=7.5, family="monospace")
+            border_ax.text(89, 7.4, f"DWG: {sheet_code}", fontsize=10, fontweight="bold", family="monospace")
+            border_ax.text(71, 2.3, COPYRIGHT_NOTICE, fontsize=7.5, fontweight="bold", family="monospace")
+
+            # Floor Plan View
+            ax_plan = fig.add_axes([0.06, 0.24, 0.56, 0.69])
+            ax_plan.set_title(f"1. {floor_names[fl].upper()} PLAN (DIMENSIONS IN MM)", fontsize=11, fontweight="bold", family="monospace", pad=12)
+            draw_floor_plan_on_axes(ax_plan, fl, rooms_clean, openings_clean)
+
+            # Multi-Story Front Elevation View
+            ax_elev = fig.add_axes([0.65, 0.56, 0.31, 0.35])
+            ax_elev.set_aspect("equal")
+            ax_elev.axis("off")
+            ax_elev.set_title("2. SOUTH ELEVATION (ALL LEVELS)", fontsize=10, fontweight="bold", family="monospace", pad=10)
+            ax_elev.plot([-1000, L + 1000], [0, 0], color="black", linewidth=1.8)
+            for s in range(num_stories):
+                zb = foundation_elev + s * (H + 220)
+                ax_elev.add_patch(patches.Rectangle((0, zb), L, H, facecolor="#f4f6f7", edgecolor="black", linewidth=1.1))
+            z_top_e = foundation_elev + num_stories * (H + 220) - 220
+            ax_elev.add_patch(patches.Rectangle((-eave_overhang_mm, z_top_e), L + 2*eave_overhang_mm, 300 if "Flat" in arch_style else ridge_rise, facecolor="#d5dbdb", edgecolor="black", linewidth=1.2))
+            ax_elev.text(L / 2.0, -700, f"MAX HEIGHT: {int(total_height_mm)} mm | {arch_style.upper()}", ha="center", fontsize=7, family="monospace")
+            ax_elev.set_xlim(-1200, L + 1200)
+            ax_elev.set_ylim(-1200, total_height_mm + 1000)
+
+            # Structural Notes
+            ax_notes = fig.add_axes([0.65, 0.23, 0.31, 0.30])
+            ax_notes.axis("off")
+            notes_text = (
+                "3. MULTI-STORY SPECIFICATIONS\n"
+                "-----------------------------------------\n"
+                f"• STORIES          : {num_stories} Level(s)\n"
+                f"• ENCLOSED AREA    : {total_enclosed_m2:.2f} m²\n"
+                f"• FOOTPRINT SHAPE  : {footprint_shape}\n"
+                f"• ARCH. STYLE      : {arch_style}\n"
+                f"• WALL FRAMING     : {ew}mm Ext / {iw}mm Int\n"
+                f"• EST. SHELL COST  : ${grand_total_fjd:,.2f} FJD\n"
+                "-----------------------------------------\n"
+                "VERIFY ALL DIMENSIONS ON SITE PRIOR TO\n"
+                "CONSTRUCTION. DO NOT SCALE FROM PRINT."
+            )
+            ax_notes.text(0.0, 0.98, notes_text, va="top", ha="left", fontsize=8, family="monospace", linespacing=1.45)
+
+            pdf.savefig(fig)
+            plt.close(fig)
+
     pdf_buffer.seek(0)
     return pdf_buffer
 
 # ---------------------------------------------------------
-# FUNCTION 3: NATIVE AUTOCAD .DXF EXPORTER (EZDXF)
+# MULTI-FLOOR AUTOCAD .DXF EXPORTER
 # ---------------------------------------------------------
 def build_dxf_file():
     doc = ezdxf.new("R2010")
     doc.header["$LASTSAVEDBY"] = "Sandeep.V.Kumar"
     msp = doc.modelspace()
 
-    doc.layers.add("WALLS", color=7)
-    doc.layers.add("WINGS_DECKS", color=4)
-    doc.layers.add("TEXT_NOTES", color=2)
+    for fl in range(num_stories):
+        x_offset = fl * (L + 4000)  # Place each floor plan side-by-side in CAD modelspace
+        layer_w = f"FLOOR_{fl}_WALLS"
+        layer_t = f"FLOOR_{fl}_TEXT"
+        doc.layers.add(layer_w, color=fl + 1)
+        doc.layers.add(layer_t, color=7)
 
-    # Outer & inner walls
-    msp.add_lwpolyline([(0, 0), (L, 0), (L, W), (0, W), (0, 0)], dxfattribs={"layer": "WALLS"})
-    msp.add_lwpolyline([(ew, ew), (L-ew, ew), (L-ew, W-ew), (ew, W-ew), (ew, ew)], dxfattribs={"layer": "WALLS"})
+        msp.add_lwpolyline([(x_offset, 0), (x_offset + L, 0), (x_offset + L, W), (x_offset, W), (x_offset, 0)], dxfattribs={"layer": layer_w})
+        msp.add_lwpolyline([(x_offset + ew, ew), (x_offset + L - ew, ew), (x_offset + L - ew, W - ew), (x_offset + ew, W - ew), (x_offset + ew, ew)], dxfattribs={"layer": layer_w})
+        msp.add_text(f"LEVEL {fl} PLAN", dxfattribs={"layer": layer_t, "height": 350}).set_placement((x_offset, W + 500))
 
-    if has_verandah:
-        msp.add_lwpolyline([(0, 0), (L, 0), (L, -verandah_depth), (0, -verandah_depth), (0, 0)], dxfattribs={"layer": "WINGS_DECKS"})
-    if has_carport:
-        msp.add_lwpolyline([(-carport_width, 0), (0, 0), (0, W), (-carport_width, W), (-carport_width, 0)], dxfattribs={"layer": "WINGS_DECKS"})
+        fl_rooms = rooms_clean[rooms_clean["Floor"] == fl]
+        for _, r in fl_rooms.iterrows():
+            rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
+            if rx > 0:
+                msp.add_lwpolyline([(x_offset + rx - iw/2, max(ew, ry)), (x_offset + rx + iw/2, max(ew, ry)), (x_offset + rx + iw/2, min(W - ew, ry + rl)), (x_offset + rx - iw/2, min(W - ew, ry + rl)), (x_offset + rx - iw/2, max(ew, ry))], dxfattribs={"layer": layer_w})
+            if ry > 0:
+                msp.add_lwpolyline([(x_offset + max(ew, rx), ry - iw/2), (x_offset + min(L - ew, rx + rw), ry - iw/2), (x_offset + min(L - ew, rx + rw), ry + iw/2), (x_offset + max(ew, rx), ry + iw/2), (x_offset + max(ew, rx), ry - iw/2)], dxfattribs={"layer": layer_w})
+            msp.add_text(f"{r['Room Name']} ({(rw*rl)/1e6:.1f} m2)", dxfattribs={"layer": layer_t, "height": 220}).set_placement((x_offset + rx + rw/2.0, ry + rl/2.0))
 
-    # Dynamic Rooms & Partitions
-    for _, r in rooms.iterrows():
-        rx, ry, rw, rl = float(r["X (mm)"]), float(r["Y (mm)"]), float(r["Width X (mm)"]), float(r["Length Y (mm)"])
-        if rx > 0:
-            msp.add_lwpolyline([(rx - iw/2, max(ew, ry)), (rx + iw/2, max(ew, ry)), (rx + iw/2, min(W - ew, ry + rl)), (rx - iw/2, min(W - ew, ry + rl)), (rx - iw/2, max(ew, ry))], dxfattribs={"layer": "WALLS"})
-        if ry > 0:
-            msp.add_lwpolyline([(max(ew, rx), ry - iw/2), (min(L - ew, rx + rw), ry - iw/2), (min(L - ew, rx + rw), ry + iw/2), (max(ew, rx), ry + iw/2), (max(ew, rx), ry - iw/2)], dxfattribs={"layer": "WALLS"})
-        area_m2 = (rw * rl) / 1e6
-        msp.add_text(f"{r['Room Name']} ({area_m2:.1f} m2)", dxfattribs={"layer": "TEXT_NOTES", "height": 220}).set_placement((rx + rw/2.0, ry + rl/2.0))
-
-    msp.add_text(COPYRIGHT_NOTICE, dxfattribs={"layer": "TEXT_NOTES", "height": 200}).set_placement((0, -verandah_depth - 1000))
-
+    msp.add_text(COPYRIGHT_NOTICE, dxfattribs={"layer": "FLOOR_0_TEXT", "height": 220}).set_placement((0, -1500))
     text_stream = io.StringIO()
     doc.write(text_stream)
     return text_stream.getvalue().encode("utf-8")
 
-# ---------------------------------------------------------
-# TAB 4: EXPORT BLUEPRINTS & CAD
-# ---------------------------------------------------------
 with tab_export:
-    st.subheader("Download Full Construction Package")
     c1, c2 = st.columns(2)
     with c1:
-        st.markdown("**1. Scaled Vector Blueprint Sheet (A3 PDF)**")
-        st.write("Generates your custom rooms, doors, windows, verandah/carport wings, front elevation, and FJD cost summary.")
         st.download_button(
-            "📄 Download Vector Blueprint (.PDF)",
-            data=build_blueprint_pdf(),
-            file_name=f"{drawing_no}_{project_name.replace(' ', '_')}.pdf",
+            f"📄 Download {num_stories}-Sheet Vector Blueprint Set (.PDF)",
+            data=build_multipage_pdf(),
+            file_name=f"{drawing_prefix}1_{project_name.replace(' ', '_')}.pdf",
             mime="application/pdf"
         )
     with c2:
-        st.markdown("**2. Native AutoCAD Drawing File (.DXF)**")
-        st.write("Exports separated CAD layers (`WALLS`, `WINGS_DECKS`, `TEXT_NOTES`) for AutoCAD, Revit, or BricsCAD.")
         st.download_button(
-            "📐 Download AutoCAD File (.DXF)",
+            "📐 Download Multi-Floor AutoCAD File (.DXF)",
             data=build_dxf_file(),
-            file_name=f"{drawing_no}_{project_name.replace(' ', '_')}.dxf",
+            file_name=f"{drawing_prefix}1_{project_name.replace(' ', '_')}.dxf",
             mime="application/dxf"
         )
 
